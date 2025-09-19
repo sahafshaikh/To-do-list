@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Advanced Todo App</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/sortablejs@latest/Sortable.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1><i class="fas fa-tasks"></i> Advanced Todo</h1>
+            <div class="header-actions">
+                <button class="icon-btn" onclick="openShortcuts()" title="Keyboard Shortcuts">
+                    <i class="fas fa-keyboard"></i>
+                </button>
+                <button class="icon-btn" onclick="openStats()" title="Statistics">
+                    <i class="fas fa-chart-bar"></i>
+                </button>
+                <button class="icon-btn" onclick="openArchive()" title="Archive">
+                    <i class="fas fa-archive"></i>
+                </button>
+                <button class="theme-toggle" id="themeToggle">
+                    <i class="fas fa-moon"></i>
+                </button>
+            </div>
+        </header>
+
+        <!-- Search and Filter Section -->
+        <div class="search-section">
+            <div class="search-bar">
+                <i class="fas fa-search"></i>
+                <input type="text" id="searchInput" placeholder="Search tasks, tags, or descriptions...">
+            </div>
+            <div class="filter-controls">
+                <select id="categoryFilter" class="filter-select">
+                    <option value="">All Categories</option>
+                    {% for category in categories %}
+                    <option value="{{ category.name }}">{{ category.name }}</option>
+                    {% endfor %}
+                </select>
+                <select id="priorityFilter" class="filter-select">
+                    <option value="">All Priorities</option>
+                    <option value="low">Low</option>
+                    <option value="medium">Medium</option>
+                    <option value="high">High</option>
+                </select>
+            </div>
+        </div>
+
+        <!-- Add Todo Section -->
+        <div class="add-todo-section">
+            <form id="todoForm">
+                <div class="form-main">
+                    <input type="text" id="todoInput" placeholder="What needs to be done?" required>
+                    <button type="submit" class="add-btn">
+                        <i class="fas fa-plus"></i> Add Task
+                    </button>
+                </div>
+                <div class="form-extra" id="formExtra" style="display: none;">
+                    <textarea id="descriptionInput" placeholder="Add description..." rows="3"></textarea>
+                    <div class="form-row">
+                        <select id="prioritySelect">
+                            <option value="low">Low Priority</option>
+                            <option value="medium" selected>Medium Priority</option>
+                            <option value="high">High Priority</option>
+                        </select>
+                        <select id="categorySelect">
+                            <option value="">No Category</option>
+                            {% for category in categories %}
+                            <option value="{{ category.name }}">{{ category.name }}</option>
+                            {% endfor %}
+                        </select>
+                        <input type="date" id="dueDateInput">
+                        <input type="datetime-local" id="reminderInput" placeholder="Set reminder">
+                    </div>
+                    <div class="form-row">
+                        <input type="text" id="tagsInput" placeholder="Add tags (comma separated)">
+                        <select id="recurringSelect">
+                            <option value="">Not Recurring</option>
+                            <option value="daily">Daily</option>
+                            <option value="weekly">Weekly</option>
+                            <option value="monthly">Monthly</option>
+                        </select>
+                    </div>
+                    <div class="subtasks-section">
+                        <label>Subtasks:</label>
+                        <div id="subtasksList"></div>
+                        <button type="button" class="add-subtask-btn" onclick="addSubtaskInput()">
+                            <i class="fas fa-plus"></i> Add Subtask
+                        </button>
+                    </div>
+                </div>
+                <button type="button" class="toggle-extra" onclick="toggleFormExtra()">
+                    <i class="fas fa-chevron-down"></i> More Options
+                </button>
+            </form>
+        </div>
+
+        <!-- Quick Actions -->
+        <div class="quick-actions">
+            <button class="action-btn" onclick="exportTodos('json')">
+                <i class="fas fa-download"></i> Export JSON
+            </button>
+            <button class="action-btn" onclick="exportTodos('csv')">
+                <i class="fas fa-file-csv"></i> Export CSV
+            </button>
+            <button class="action-btn" onclick="clearCompleted()">
+                <i class="fas fa-broom"></i> Clear Completed
+            </button>
+            <button class="action-btn" onclick="addCategory()">
+                <i class="fas fa-folder-plus"></i> Add Category
+            </button>
+        </div>
+
+        <!-- Filter Tabs -->
+        <div class="filter-section">
+            <button class="filter-btn active" data-filter="all">All</button>
+            <button class="filter-btn" data-filter="active">Active</button>
+            <button class="filter-btn" data-filter="completed">Completed</button>
+            <button class="filter-btn" data-filter="today">Today</button>
+            <button class="filter-btn" data-filter="overdue">Overdue</button>
+        </div>
+
+        <!-- Stats Cards -->
+        <div class="stats-section">
+            <div class="stat-card">
+                <i class="fas fa-list-check"></i>
+                <div>
+                    <span id="totalTasks">0</span>
+                    <p>Total Tasks</p>
+                </div>
+            </div>
+            <div class="stat-card">
+                <i class="fas fa-clock"></i>
+                <div>
+                    <span id="activeTasks">0</span>
+                    <p>Active</p>
+                </div>
+            </div>
+            <div class="stat-card">
+                <i class="fas fa-check-circle"></i>
+                <div>
+                    <span id="completedTasks">0</span>
+                    <p>Completed</p>
+                </div>
+            </div>
+            <div class="stat-card">
+                <i class="fas fa-exclamation-triangle"></i>
+                <div>
+                    <span id="overdueTasks">0</span>
+                    <p>Overdue</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Todo List -->
+        <ul class="todo-list" id="todoList">
+            {% for todo in todos %}
+            <li class="todo-item {% if todo.completed %}completed{% endif %}" 
+                data-id="{{ todo.id }}" 
+                data-priority="{{ todo.priority }}"
+                data-category="{{ todo.category or '' }}">
+                <div class="drag-handle">
+                    <i class="fas fa-grip-vertical"></i>
+                </div>
+                <div class="todo-content">
+                    <input type="checkbox" class="todo-checkbox" {% if todo.completed %}checked{% endif %} onchange="toggleTodo({{ todo.id }})">
+                    <div class="todo-details">
+                        <span class="todo-text">{{ todo.content }}</span>
+                        {% if todo.description %}
+                        <p class="todo-description">{{ todo.description }}</p>
+                        {% endif %}
+                        <div class="todo-meta">
+                            <span class="priority-badge priority-{{ todo.priority }}">{{ todo.priority }}</span>
+                            {% if todo.category %}
+                            <span class="category-badge" style="background: {% for cat in categories %}{% if cat.name == todo.category %}{{ cat.color }}{% endif %}{% endfor %}">{{ todo.category }}</span>
+                            {% endif %}
+                            {% if todo.recurring %}
+                            <span class="recurring-badge"><i class="fas fa-repeat"></i> {{ todo.recurring }}</span>
+                            {% endif %}
+                            {% if todo.due_date %}
+                            <span class="due-date {% if not todo.completed and todo.due_date < now %}overdue{% endif %}">
+                                <i class="fas fa-calendar"></i> {{ todo.due_date.strftime('%Y-%m-%d') }}
+                            </span>
+                            {% endif %}
+                            {% if todo.tags %}
+                            <div class="tags">
+                                {% for tag in todo.tags.split(',') %}
+                                <span class="tag">#{{ tag.strip() }}</span>
+                                {% endfor %}
+                            </div>
+                            {% endif %}
+                        </div>
+                        {% if todo.subtasks %}
+                        <div class="subtasks">
+                            {% for subtask in todo.subtasks %}
+                            <div class="subtask-item">
+                                <input type="checkbox" {% if subtask.completed %}checked{% endif %} onchange="toggleSubtask({{ subtask.id }})">
+                                <span {% if subtask.completed %}class="completed"{% endif %}>{{ subtask.content }}</span>
+                            </div>
+                            {% endfor %}
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+                <div class="todo-actions">
+                    <button class="action-icon" onclick="showComments({{ todo.id }})" title="Comments">
+                        <i class="fas fa-comment"></i>
+                    </button>
+                    <button class="action-icon" onclick="startTimer({{ todo.id }})" title="Track Time">
+                        <i class="fas fa-stopwatch"></i>
+                    </button>
+                    <button class="action-icon" onclick="editTodo({{ todo.id }})" title="Edit">
+                        <i class="fas fa-edit"></i>
+                    </button>
+                    <button class="action-icon" onclick="archiveTodo({{ todo.id }})" title="Archive">
+                        <i class="fas fa-archive"></i>
+                    </button>
+                    <button class="action-icon delete" onclick="deleteTodo({{ todo.id }})" title="Delete">
+                        <i class="fas fa-trash"></i>
+                    </button>
+                </div>
+            </li>
+            {% endfor %}
+        </ul>
+
+        <div class="empty-state" id="emptyState" {% if todos %}style="display: none;"{% endif %}>
+            <i class="fas fa-clipboard-list"></i>
+            <p>No tasks yet. Add one above!</p>
+        </div>
+    </div>
+
+    <!-- Edit Modal -->
+    <div class="modal" id="editModal">
+        <div class="modal-content large">
+            <h2>Edit Task</h2>
+            <form id="editForm">
+                <input type="hidden" id="editId">
+                <input type="text" id="editInput" placeholder="Task content" required>
+                <textarea id="editDescription" placeholder="Description..." rows="3"></textarea>
+                <div class="form-row">
+                    <select id="editPriority">
+                        <option value="low">Low Priority</option>
+                        <option value="medium">Medium Priority</option>
+                        <option value="high">High Priority</option>
+                    </select>
+                    <select id="editCategory">
+                        <option value="">No Category</option>
+                        {% for category in categories %}
+                        <option value="{{ category.name }}">{{ category.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="form-row">
+                    <input type="date" id="editDueDate">
+                    <input type="datetime-local" id="editReminder">
+                </div>
+                <input type="text" id="editTags" placeholder="Tags (comma separated)">
+                <div class="modal-actions">
+                    <button type="submit" class="save-btn">Save Changes</button>
+                    <button type="button" class="cancel-btn" onclick="closeEditModal()">Cancel</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Timer Modal -->
+    <div class="modal" id="timerModal">
+        <div class="modal-content">
+            <h2>Time Tracker</h2>
+            <div class="timer-display">
+                <span id="timerDisplay">00:00:00</span>
+            </div>
+            <p class="timer-task-name" id="timerTaskName"></p>
+            <div class="timer-controls">
+                <button class="timer-btn" id="pauseBtn" onclick="pauseTimer()">
+                    <i class="fas fa-pause"></i> Pause
+                </button>
+                <button class="timer-btn" onclick="stopTimer()">
+                    <i class="fas fa-stop"></i> Stop & Save
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Statistics Modal -->
+    <div class="modal" id="statsModal">
+        <div class="modal-content large">
+            <h2>Task Statistics</h2>
+            <div class="stats-grid">
+                <div class="stat-box">
+                    <h3>This Week</h3>
+                    <canvas id="weekChart"></canvas>
+                </div>
+                <div class="stat-box">
+                    <h3>By Category</h3>
+                    <canvas id="categoryChart"></canvas>
+                </div>
+                <div class="stat-box">
+                    <h3>By Priority</h3>
+                    <canvas id="priorityChart"></canvas>
+                </div>
+                <div class="stat-box">
+                    <h3>Completion Rate</h3>
+                    <canvas id="completionChart"></canvas>
+                </div>
+            </div>
+            <button class="close-btn" onclick="closeStatsModal()">Close</button>
+        </div>
+    </div>
+
+    <!-- Archive Modal -->
+    <div class="modal" id="archiveModal">
+        <div class="modal-content large">
+            <h2>Archived Tasks</h2>
+            <div id="archiveList" class="archive-list"></div>
+            <button class="close-btn" onclick="closeArchiveModal()">Close</button>
+        </div>
+    </div>
+
+    <!-- Shortcuts Modal -->
+    <div class="modal" id="shortcutsModal">
+        <div class="modal-content">
+            <h2>Keyboard Shortcuts</h2>
+            <div class="shortcuts-list">
+                <div class="shortcut-item">
+                    <kbd>Ctrl</kbd> + <kbd>N</kbd>
+                    <span>New Task</span>
+                </div>
+                <div class="shortcut-item">
+                    <kbd>Ctrl</kbd> + <kbd>F</kbd>
+                    <span>Search</span>
+                </div>
+                <div class="shortcut-item">
+                    <kbd>Ctrl</kbd> + <kbd>S</kbd>
+                    <span>Toggle Theme</span>
+                </div>
+                <div class="shortcut-item">
+                    <kbd>Ctrl</kbd> + <kbd>E</kbd>
+                    <span>Export Tasks</span>
+                </div>
+                <div class="shortcut-item">
+                    <kbd>Ctrl</kbd> + <kbd>A</kbd>
+                    <span>Archive View</span>
+                </div>
+                <div class="shortcut-item">
+                    <kbd>Esc</kbd>
+                    <span>Close Modal</span>
+                </div>
+            </div>
+            <button class="close-btn" onclick="closeShortcutsModal()">Close</button>
+        </div>
+    </div>
+
+    <!-- Comments Modal -->
+    <div class="modal" id="commentsModal">
+        <div class="modal-content">
+            <h2>Comments</h2>
+            <input type="hidden" id="commentTodoId">
+            <div class="comment-form">
+                <textarea id="commentInput" placeholder="Add a comment..." rows="3"></textarea>
+                <button class="save-btn" onclick="addComment()">Add Comment</button>
+            </div>
+            <div id="commentsList" class="comments-list"></div>
+            <button class="close-btn" onclick="closeCommentsModal()">Close</button>
+        </div>
+    </div>
+
+    <!-- Category Modal -->
+    <div class="modal" id="categoryModal">
+        <div class="modal-content">
+            <h2>Add New Category</h2>
+            <form id="categoryForm">
+                <input type="text" id="categoryNameInput" placeholder="Category name" required>
+                <div class="color-picker-wrapper">
+                    <label>Choose color:</label>
+                    <input type="color" id="categoryColorInput" value="#3b82f6">
+                </div>
+                <div class="modal-actions">
+                    <button type="submit" class="save-btn">Add Category</button>
+                    <button type="button" class="cancel-btn" onclick="closeCategoryModal()">Cancel</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Toast Container -->
+    <div class="toast-container" id="toastContainer"></div>
+
+    <script src="{{ url_for('static', filename='js/script.js') }}"></script>
+</body>
+</html>
